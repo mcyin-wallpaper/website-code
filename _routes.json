@@ -1,0 +1,10 @@
+{
+    "version": 1,
+    "include": [
+        "/js/index.js",
+        "/js/app.js",
+        "/detail",
+        "/view"
+    ],
+    "exclude": []
+}

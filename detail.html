@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<title>Wallpaper时光机 - 壁纸详情页 - 图片标题</title>
+	<script type="text/javascript">
+
+
+		document.addEventListener('plusready', function () {
+			// 监听返回键事件
+			plus.key.addEventListener('backbutton', function () {
+				// 直接返回上一页
+				window.history.back();
+			});
+		});
+
+		/**
+		 * 保存壁纸到相册
+		 * @param {String} imageUrl 壁纸的网络地址
+		 */
+		function saveImageToGallery(imageUrl) {
+			// 显示加载提示
+			plus.nativeUI.showWaiting('正在下载壁纸...');
+
+			// 生成文件名
+			var fileName = 'wallpaper_' + new Date().getTime() + '.jpg';
+			var filePath = '_downloads/' + fileName;
+
+			// 下载壁纸
+			var downloadTask = plus.downloader.createDownload(imageUrl, {
+				filename: filePath,
+				method: 'GET'
+			}, function (download, status) {
+				plus.nativeUI.closeWaiting();
+
+				if (status === 200) {
+					// 下载成功，保存到相册
+					plus.gallery.save(download.filename, function () {
+						console.log('壁纸保存到相册成功：' + download.filename);
+						plus.nativeUI.toast('壁纸已保存到相册！');
+					}, function (error) {
+						console.error('壁纸保存到相册失败：', error.message);
+						plus.nativeUI.alert('壁纸保存到相册失败，可能是相册权限问题。\n错误代码：' + error.message, function () { }, '错误', '确定');
+					});
+				} else {
+					// 下载失败
+					console.error('壁纸下载失败，状态码：' + status);
+					plus.nativeUI.alert('壁纸下载失败，请检查网络连接能否访问cn.bing.com。', function () { }, '错误', '确定');
+				}
+			});
+
+			// 开始下载
+			downloadTask.start();
+
+			// 监听下载进度
+			downloadTask.addEventListener('statechanged', function (task, status) {
+				if (task.state === 3) { // 下载中
+					var percent = Math.round((task.downloadedSize / task.totalSize) * 100);
+					console.log('下载进度：' + percent + '%');
+				}
+			});
+		}
+	</script>
+	<style>
+		html,
+		body {
+			width: 100%;
+			height: 100%;
+			border: 0;
+			margin: 0;
+			padding: 0;
+			overflow: hidden;
+			background-image: url('/images/background-image.webp');
+			background-size: cover;
+			background-position: center;
+			background-repeat: no-repeat;
+		}
+
+		/* 全局隐藏滚动条但保留滚动功能 */
+		::-webkit-scrollbar {
+			display: none;
+		}
+
+		* {
+			-ms-overflow-style: none;
+			scrollbar-width: none;
+			box-sizing: border-box;
+		}
+
+		#content,
+		#sizeButtonsContainer {
+			background-color: rgba(0, 0, 0, 0.5);
+			max-height: 100%;
+			color: white;
+			border-radius: 0px;
+			padding: 12px;
+			width: 100%;
+			position: fixed;
+			bottom: 0px;
+			left: 50%;
+			transform: translateX(-50%);
+			overflow-y: auto;
+			/*display: flex;*/
+			flex-direction: column;
+			align-items: center;
+			overflow: hidden;
+			overflow-y: auto;
+		}
+
+		/* 信息区域入场动画 */
+		#content {
+			transform: translateX(-50%) translateY(100%);
+			transition: transform 0.5s ease-out;
+		}
+
+		#content.show {
+			transform: translateX(-50%) translateY(0);
+		}
+
+		/* 不同按钮样式 */
+		button {
+			padding: 12px 24px;
+			width: auto;
+			height: auto;
+			margin: 12px auto;
+			background-color: rgba(0, 0, 0, 0);
+			color: white;
+			border: none;
+			border-radius: 1000px;
+			font-size: 16px;
+			cursor: pointer;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			box-sizing: border-box;
+			text-align: center;
+		}
+
+		/* 图标样式 */
+		.icon {
+			width: auto;
+			height: 1.2em;
+			aspect-ratio: 1/1;
+			margin-right: 8px;
+			filter: brightness(0) invert(1);
+		}
+
+		.size-button,
+		#saveButton,
+		#closeButton {
+			background-color: #3B82F6;
+			width: calc(100% - 24px);
+
+		}
+
+		#backButton,
+		#closeButton {
+			background-color: #EF4444;
+		}
+
+		#downloadButton {
+			background-color: #EAB308;
+		}
+
+		#previewButton {
+			background-color: #22C55E;
+		}
+
+		#infoButtons {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			justify-content: flex-end;
+			padding: 12px;
+			margin: 8px;
+			overflow-x: auto;
+			gap: 12px;
+			width: 100%;
+		}
+
+		/* 尺寸选择容器动画 */
+		#sizeButtonsContainer {
+			opacity: 0;
+			visibility: hidden;
+			transform: translateX(-50%) translateY(20px);
+			transition: opacity 0.3s ease, visibility 0.3s ease, transform 0.3s ease;
+		}
+
+		#sizeButtonsContainer.show {
+			opacity: 1;
+			visibility: visible;
+			transform: translateX(-50%) translateY(0);
+		}
+
+		#infoButtons button {
+			padding: 0px;
+			margin: 0px;
+			width: auto;
+
+		}
+
+		#buttonContainer {
+			display: flex;
+			flex-direction: row;
+			align-items: center;
+			justify-content: center;
+			padding: 0px;
+			margin: 0px;
+			gap: 0px;
+			border-radius: 1000px;
+			width: fit-content;
+			max-width: calc(100% - 24px);
+			background-color: transparent;
+			overflow: hidden;
+		}
+
+
+		#buttonContainer button {
+			padding: 8px 12px;
+			margin: 0px;
+			border-radius: 0px;
+		}
+
+		#content h1,
+		#content p,
+		#sizeButtonsContainer h1 {
+			width: 100%;
+		}
+
+		#content h1,
+		#sizeButtonsContainer h1 {
+			text-align: center;
+		}
+	</style>
+</head>
+
+<body>
+	<div id="content">
+		<h1>图片标题</h1>
+		<p>图片描述</p>
+		<center>
+			<div id="buttonContainer">
+				<button id="backButton">
+					<img src="/images/icons/button/Undo.svg" class="icon" alt="返回">
+					返回
+				</button>
+				<button id="downloadButton">
+					<img src="/images/icons/button/Download.svg" class="icon" alt="下载">
+					下载
+				</button>
+				<button id="previewButton">
+					<img src="/images/icons/button/Image.svg" class="icon" alt="预览">
+					预览
+				</button>
+			</div>
+		</center>
+
+		<div id="infoButtons">
+			<button id="viewsButton"><img src="/images/icons/button/Eye.svg" class="icon" alt="浏览量">图片浏览量</button>
+			<button id="dateButton"><img src="/images/icons/button/Video.svg" class="icon" alt="日期">图片日期</button>
+		</div>
+	</div>
+	<div id="sizeButtonsContainer">
+		<img src="/images/Size.webp" style="width: 100%;" alt="尺寸选择图标">
+		<h1>请选择壁纸尺寸！</h1>
+		<button id="saveButton">
+			<img src="/images/icons/button/Download.svg" class="icon" alt="下载">原图（UHD）
+		</button>
+		<button class="size-button" data-width="3840" data-height="2160">
+			<img src="/images/icons/button/Download.svg" class="icon" alt="下载">4K横屏（3840x2160）
+		</button>
+		<button class="size-button" data-width="2560" data-height="1440">
+			<img src="/images/icons/button/Download.svg" class="icon" alt="下载">2K横屏（2560x1440）
+		</button>
+		<button class="size-button" data-width="1440" data-height="2560">
+			<img src="/images/icons/button/Download.svg" class="icon" alt="下载">2K竖屏（1440x2560）
+		</button>
+		<button class="size-button" data-width="1920" data-height="1080">
+			<img src="/images/icons/button/Download.svg" class="icon" alt="下载">1K横屏（1920x1080）
+		</button>
+		<button class="size-button" data-width="1080" data-height="1920">
+			<img src="/images/icons/button/Download.svg" class="icon" alt="下载">1K竖屏（1080x1920）
+		</button>
+		<button id="closeButton">
+			<img src="/images/icons/button/Close.svg" class="icon" alt="关闭">
+			关闭
+		</button>
+	</div>
+	<script>
+		/**
+		 * 发送API请求到Coze工作流
+		 * @returns {Promise} API请求结果
+		 */
+		async function fetchApiData() {
+			// 执行API请求 - 将enddate作为URL查询参数
+			const apiRequest = new Request('/view?enddate=enddate', {
+				method: 'POST'
+			});
+
+			try {
+				// 发送请求并处理响应
+				const response = await fetch(apiRequest);
+				if (!response.ok) {
+					throw new Error(`API请求失败: ${response.status}`);
+				}
+				const data = await response.json();
+				console.log('API请求成功:', data);
+				return data;
+			} catch (error) {
+				console.error('API请求错误:', error);
+				throw error;
+			}
+		}
+
+		// 页面加载完成后显示信息区域并添加入场动画，同时执行API请求
+		document.addEventListener('DOMContentLoaded', async () => {
+			const content = document.getElementById('content');
+			content.classList.add('show');
+
+			// 页面加载完成后执行API请求
+			try {
+				console.log('开始执行API请求');
+				const apiData = await fetchApiData();
+				console.log('API请求完成，数据已获取');
+			} catch (error) {
+				console.error('页面加载时API请求失败:', error);
+			}
+		});
+
+		// 定义壁纸基础地址
+		const BASE_WALLPAPER_URL = '/images/background-image.webp';
+
+		// 为body添加点击事件监听器，实现点击背景预览壁纸
+		document.body.addEventListener('click', function (event) {
+			// 只有点击的是body元素本身（即背景区域）才触发预览
+			if (event.target === document.body) {
+				previewWallpaper();
+			}
+		});
+
+		/**
+			 * 预览壁纸图片
+			 */
+		function previewWallpaper() {
+			// 获取壁纸URL（使用UHD原图）
+			var imageUrl = BASE_WALLPAPER_URL;
+
+			// 使用plus.nativeUI.previewImage预览图片
+			plus.nativeUI.previewImage([imageUrl], {
+				current: 0, // 当前显示图片的索引
+				loop: false, // 是否循环预览
+				indicator: 'default' // 指示器样式
+			});
+		}
+
+		// 预览按钮点击事件
+		document.getElementById('previewButton').addEventListener('click', function (event) {
+			// 阻止事件冒泡，防止触发body的点击事件
+			event.stopPropagation();
+			previewWallpaper();
+		});
+
+		// 按钮点击事件 - 默认下载UHD分辨率
+		document.getElementById('saveButton').addEventListener('click', function (event) {
+			// 阻止事件冒泡，防止触发body的点击事件
+			event.stopPropagation();
+			// 点击按钮时保存壁纸
+			saveImageToGallery(BASE_WALLPAPER_URL);
+			// 关闭尺寸选择区域
+			document.getElementById('sizeButtonsContainer').classList.remove('show');
+		});
+
+		// 为不同尺寸按钮添加点击事件
+		const sizeButtons = document.querySelectorAll('.size-button');
+		sizeButtons.forEach(button => {
+			button.addEventListener('click', function (event) {
+				// 阻止事件冒泡，防止触发body的点击事件
+				event.stopPropagation();
+				// 获取按钮上存储的尺寸信息
+				const width = this.getAttribute('data-width');
+				const height = this.getAttribute('data-height');
+
+				// 构建对应尺寸的壁纸URL
+				const imageUrl = `${BASE_WALLPAPER_URL}&w=${width}&h=${height}&rs=1&c=1`;
+
+				// 保存壁纸到相册
+				saveImageToGallery(imageUrl);
+				// 关闭尺寸选择区域
+				document.getElementById('sizeButtonsContainer').classList.remove('show');
+			});
+		});
+
+		// 返回按钮点击事件
+		document.getElementById('backButton').addEventListener('click', function (event) {
+			// 阻止事件冒泡，防止触发body的点击事件
+			event.stopPropagation();
+			// 直接返回上一页
+			window.history.back();
+		});
+
+		// 下载按钮点击事件 - 显示尺寸选择区域
+		document.getElementById('downloadButton').addEventListener('click', function (event) {
+			// 阻止事件冒泡，防止触发body的点击事件
+			event.stopPropagation();
+			const sizeContainer = document.getElementById('sizeButtonsContainer');
+			sizeContainer.classList.add('show');
+			// 滚动到尺寸选择区域
+			sizeContainer.scrollIntoView({ behavior: 'smooth' });
+		});
+
+		// 尺寸选择区域点击事件 - 关闭尺寸选择区域
+		document.getElementById('sizeButtonsContainer').addEventListener('click', function (event) {
+			// 阻止事件冒泡，防止触发body的点击事件
+			event.stopPropagation();
+			this.classList.remove('show');
+		});
+
+		// 关闭按钮点击事件 - 关闭尺寸选择区域
+		document.getElementById('closeButton').addEventListener('click', function (event) {
+			// 阻止事件冒泡，防止触发body的点击事件
+			event.stopPropagation();
+			// 关闭尺寸选择区域
+			document.getElementById('sizeButtonsContainer').classList.remove('show');
+		});
+
+		// 浏览量和日期按钮添加点击事件，防止触发body的点击事件
+		document.getElementById('viewsButton').addEventListener('click', function (event) {
+			// 阻止事件冒泡，防止触发body的点击事件
+			event.stopPropagation();
+		});
+
+		document.getElementById('dateButton').addEventListener('click', function (event) {
+			// 阻止事件冒泡，防止触发body的点击事件
+			event.stopPropagation();
+		});
+	</script>
+</body>
+
+</html>

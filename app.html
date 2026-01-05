@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+	<title>Wallpaper时光机</title>
+	<script type="text/javascript">
+		document.addEventListener('plusready', function () {
+			// 监听返回键事件
+			plus.key.addEventListener('backbutton', function () {
+				var webviews = plus.webview.all();
+				if (webviews.length > 1) {
+					// 子页面：返回上一页
+					plus.webview.currentWebview().close();
+				} else {
+					// 首页：显示退出确认弹窗（提示“清理所有数据”）
+					plus.nativeUI.confirm('确定要退出应用并清理临时文件吗？', function (e) {
+						if (e.index === 1) { // 点击“确定”
+							// 清理所有数据，完成后退出
+							clearAppCache(function () {
+								plus.runtime.quit(); // 清理完成后退出
+							});
+						}
+					}, {
+						title: '提示',
+						buttons: ['取消', '确定']
+					});
+				}
+			});
+		});
+
+		/**
+		 * 清理所有数据（包括应用缓存和downloads文件夹）
+		 * @param {Function} callback 清理完成后的回调
+		 */
+		function clearAppCache(callback) {
+			var completedTasks = 0;
+			var totalTasks = 2;
+			var errorOccurred = false;
+
+			// 任务完成检查函数
+			function checkCompletion() {
+				completedTasks++;
+				if (completedTasks >= totalTasks) {
+					if (errorOccurred) {
+						console.log('部分清理任务执行过程中出现错误，但已完成所有可能的清理');
+					} else {
+						console.log('所有数据清理完成');
+					}
+					callback(); // 所有任务完成后执行回调
+				}
+			}
+
+			// 1. 清理应用缓存
+			plus.cache.clear(function () {
+				console.log('应用缓存清理完成');
+				checkCompletion();
+			}, function (error) {
+				console.error('应用缓存清理失败：', error.message);
+				errorOccurred = true;
+				checkCompletion();
+			});
+
+			// 2. 清理downloads文件夹
+			plus.io.requestFileSystem(plus.io.PUBLIC_DOWNLOADS, function (fs) {
+				var dirReader = fs.root.createReader();
+				dirReader.readEntries(function (entries) {
+					var fileCount = entries.length;
+					var deletedCount = 0;
+
+					if (fileCount === 0) {
+						console.log('downloads文件夹为空，无需清理');
+						checkCompletion();
+						return;
+					}
+
+					// 删除所有文件和子目录
+					function deleteEntry(entry) {
+						if (entry.isDirectory) {
+							entry.removeRecursively(function () {
+								console.log('删除目录完成：' + entry.name);
+								deletedCount++;
+								if (deletedCount >= fileCount) {
+									console.log('downloads文件夹清理完成');
+									checkCompletion();
+								}
+							}, function (error) {
+								console.error('删除目录失败：' + entry.name + '，错误：' + error.message);
+								deletedCount++;
+								errorOccurred = true;
+								if (deletedCount >= fileCount) {
+									checkCompletion();
+								}
+							});
+						} else {
+							entry.remove(function () {
+								console.log('删除文件完成：' + entry.name);
+								deletedCount++;
+								if (deletedCount >= fileCount) {
+									checkCompletion();
+								}
+							}, function (error) {
+								console.error('删除文件失败：' + entry.name + '，错误：' + error.message);
+								deletedCount++;
+								errorOccurred = true;
+								if (deletedCount >= fileCount) {
+									checkCompletion();
+								}
+							});
+						}
+					}
+
+					// 开始删除所有条目
+					entries.forEach(deleteEntry);
+				}, function (error) {
+					console.error('读取downloads文件夹失败：', error.message);
+					errorOccurred = true;
+					checkCompletion();
+				});
+			}, function (error) {
+				console.error('获取downloads文件系统失败：', error.message);
+				errorOccurred = true;
+				checkCompletion();
+			});
+		}
+	</script>
+	<style>
+		html,
+		body,
+		#app,
+		.my-client {
+			width: 100%;
+			height: 100%;
+			border: 0;
+			margin: 0;
+			padding: 0;
+			overflow: hidden;
+			background-image: url('/images/background-image.webp');
+			background-size: cover;
+			background-position: center;
+			background-repeat: no-repeat;
+		}
+	</style>
+</head>
+
+<body>
+	<div id='app'></div>
+	<script src="https://lf-cdn.coze.cn/obj/unpkg/flow-platform/builder-web-sdk/0.1.1-beta.1/dist/umd/index.js">
+	</script>
+	<script src="/js/app.js"></script>
+</body>
+
+</html>
